@@ -55,6 +55,36 @@ pre{max-height:220px;overflow:auto;background:#fff;border:1px solid var(--line);
 .toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
 .toast.on{opacity:1}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+/* Liquid glass: el fondo queda fijo y las tarjetas lo desenfocan al desplazarse. */
+:root{--soft:#7a4560;--glass:rgba(255,250,253,.42);--edge:rgba(255,255,255,.85);--shine:inset 0 1px 0 rgba(255,255,255,.95),inset 1px 0 0 rgba(255,255,255,.55),inset 0 -1px 1px rgba(214,110,158,.22)}
+body{background:#ffeaf2}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:
+  radial-gradient(circle at 12% 9%,#ffafd0 0 17%,transparent 32%),
+  radial-gradient(circle at 96% 24%,#d3bdfb 0 16%,transparent 33%),
+  radial-gradient(circle at 4% 52%,#ffd0b0 0 14%,transparent 30%),
+  radial-gradient(circle at 90% 66%,#ff9fc6 0 15%,transparent 32%),
+  radial-gradient(circle at 24% 94%,#b5ead3 0 15%,transparent 32%),
+  linear-gradient(160deg,#ffe3ee,#f6eaff)}
+section{background:linear-gradient(140deg,rgba(255,255,255,.6),var(--glass) 45%,rgba(255,240,247,.5));border-color:var(--edge);border-radius:26px;backdrop-filter:blur(14px) saturate(1.5);box-shadow:var(--shine),0 10px 28px rgba(190,82,132,.16)}
+.hero{background:linear-gradient(140deg,rgba(255,255,255,.55),rgba(255,205,225,.42) 50%,rgba(255,232,242,.5))}
+button,select,pre{background:rgba(255,255,255,.55);border-color:var(--edge);box-shadow:var(--shine),0 2px 7px rgba(190,82,132,.12)}
+button{border-radius:999px;transition:transform .15s,background .15s}
+button:hover{background:rgba(255,255,255,.82)}
+button:active{transform:scale(.96)}
+button[aria-pressed=true]{background:rgba(184,58,114,.94);border-color:rgba(255,255,255,.5);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 9px rgba(184,58,114,.32)}
+select option{background:#fff}
+.profiles button{border:1px solid var(--edge);border-radius:20px}
+.profiles button:nth-child(1){background:rgba(224,208,252,.62)}
+.profiles button:nth-child(2){background:rgba(255,200,222,.62)}
+.profiles button:nth-child(3){background:rgba(198,240,221,.62)}
+.profiles button:nth-child(4){background:rgba(255,220,198,.62)}
+.profiles.saving button{box-shadow:inset 0 0 0 2px var(--deep)}
+input[type=range]::-webkit-slider-runnable-track,.hero input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,#ee7fac var(--v),rgba(255,255,255,.6) var(--v));box-shadow:inset 0 1px 3px rgba(150,50,95,.28),0 1px 0 rgba(255,255,255,.8)}
+input[type=range]::-webkit-slider-thumb{width:32px;height:22px;border-radius:12px;border:2px solid var(--deep);background:linear-gradient(160deg,#fff,rgba(255,226,238,.85));box-shadow:inset 0 2px 3px #fff,0 3px 8px rgba(184,58,114,.35)}
+.sw input{background:rgba(150,95,120,.5);box-shadow:inset 0 1px 3px rgba(100,30,65,.3)}
+.sw input::after{background:linear-gradient(160deg,#fff,#ffe6f0);box-shadow:0 2px 4px rgba(100,30,65,.3)}
+.toast{background:rgba(91,51,71,.92);border:1px solid rgba(255,255,255,.35)}
+@media (prefers-reduced-transparency:reduce),(prefers-contrast:more){section,.hero,button,select,pre{background:#fff9fc;backdrop-filter:none}body::before{display:none}}
 </style>
 </head>
 <body>
