@@ -77,7 +77,7 @@ unsafe extern "system" fn proc(h: HWND, m: u32, wp: WPARAM, lp: LPARAM) -> LRESU
                         1 => open_panel(PORT.load(Ordering::Relaxed)),
                         2 => {
                             std::thread::spawn(|| {
-                                crate::audio::com_init();
+                                let _com = crate::audio::com_init();
                                 state::resync_now()
                             });
                         }

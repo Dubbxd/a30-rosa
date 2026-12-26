@@ -11,11 +11,27 @@ use windows::Win32::System::Threading::*;
 
 pub type Res<T> = windows::core::Result<T>;
 
-/// Inicializa COM en el hilo actual (se libera al terminar el hilo).
-pub fn com_init() {
-    unsafe {
-        let _ = CoInitializeEx(None, COINIT_MULTITHREADED);
+/// Mantiene COM activo en el hilo que lo creó; al soltarse lo libera.
+/// Debe declararse antes que cualquier objeto COM para soltarse el último.
+#[must_use]
+pub struct Com {
+    ok: bool,
+    // CoUninitialize debe llamarse en el mismo hilo: impide mover el guardián.
+    _same_thread: std::marker::PhantomData<*const ()>,
+}
+
+impl Drop for Com {
+    fn drop(&mut self) {
+        if self.ok {
+            unsafe { CoUninitialize() }
+        }
     }
+}
+
+/// Inicializa COM en el hilo actual.
+pub fn com_init() -> Com {
+    let ok = unsafe { CoInitializeEx(None, COINIT_MULTITHREADED) }.is_ok();
+    Com { ok, _same_thread: std::marker::PhantomData }
 }
 
 pub fn wide(s: &str) -> Vec<u16> {
@@ -200,7 +216,7 @@ unsafe trait IPolicyConfig: IUnknown {
     unsafe fn m8(&self) -> HRESULT;
     unsafe fn m9(&self) -> HRESULT;
     unsafe fn m10(&self) -> HRESULT;
-    unsafe fn SetDefaultEndpoint(&self, id: PCWSTR, role: ERole) -> HRESULT;
+    unsafe fn set_default_endpoint(&self, id: PCWSTR, role: ERole) -> HRESULT;
 }
 const POLICY_CONFIG: GUID = GUID::from_u128(0x870af99c_171d_4f9e_af0d_e63df40c2bc9);
 
@@ -209,7 +225,7 @@ pub fn set_default(id: &str) -> Res<()> {
         let p: IPolicyConfig = CoCreateInstance(&POLICY_CONFIG, None, CLSCTX_ALL)?;
         let w = wide(id);
         for role in [eConsole, eMultimedia, eCommunications] {
-            p.SetDefaultEndpoint(PCWSTR(w.as_ptr()), role).ok()?;
+            p.set_default_endpoint(PCWSTR(w.as_ptr()), role).ok()?;
         }
         Ok(())
     }

@@ -74,7 +74,7 @@ fn shortcut(at: &Path) -> windows::core::Result<()> {
 }
 
 fn do_install() -> Result<(), String> {
-    com_init();
+    let _com = com_init();
     tray::close_running();
     let me = std::env::current_exe().map_err(|e| e.to_string())?;
     std::fs::create_dir_all(dir()).map_err(|e| e.to_string())?;
@@ -135,7 +135,7 @@ pub fn uninstall(quiet: bool) -> i32 {
     if !quiet && msg("¿Desinstalar A30 Rosa y borrar sus ajustes?", MB_OKCANCEL | MB_ICONQUESTION) != IDOK {
         return 1;
     }
-    com_init();
+    let _com = com_init();
     tray::close_running();
     set_autostart(false);
     unsafe {

@@ -123,7 +123,7 @@ pub fn capped(c: &Config, v: f32) -> f32 {
 }
 
 fn watch_volume() {
-    audio::com_init();
+    let _com = audio::com_init();
     let mut cur: Option<(String, Vol)> = None;
     let mut first = true;
     let mut settle = Instant::now();

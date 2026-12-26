@@ -17,7 +17,7 @@ pub fn start() -> Option<u16> {
         for s in l.incoming().flatten() {
             let token = token.clone();
             std::thread::spawn(move || {
-                audio::com_init();
+                let _com = audio::com_init();
                 let _ = handle(s, port, &token);
             });
         }
