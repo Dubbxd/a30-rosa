@@ -1,0 +1,53 @@
+name: Compilar
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      # Sin dependencias de Visual C++ en la PC de destino.
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Compilar
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc
+
+      - name: Probar panel, instalador y desinstalador
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = Resolve-Path target/x86_64-pc-windows-msvc/release/A30Rosa.exe
+          $dir = "$env:LOCALAPPDATA\Programs\A30 Rosa"
+
+          $p = Start-Process $exe '--install --quiet' -Wait -PassThru
+          if ($p.ExitCode -ne 0 -or -not (Test-Path "$dir\A30Rosa.exe")) { throw "Instalación fallida: $($p.ExitCode)" }
+
+          Start-Process "$dir\A30Rosa.exe" '--bg'
+          Start-Sleep 3
+          $port = (Get-Content "$env:LOCALAPPDATA\A30Rosa\puerto").Trim()
+          $base = "http://127.0.0.1:$port"
+          $html = (Invoke-WebRequest "$base/").Content
+          if ($html -notmatch 'const T="([0-9a-f]{32})"') { throw 'El panel no trae su clave' }
+          $state = Invoke-RestMethod "$base/api/state" -Headers @{ 'X-A30' = $Matches[1] }
+          if ($state.cfg.profiles.Count -ne 4 -or -not $state.installed) { throw 'Estado inesperado' }
+          $r = Invoke-WebRequest "$base/api/state" -SkipHttpErrorCheck
+          if ($r.StatusCode -ne 403) { throw 'La API respondió sin clave' }
+
+          $p = Start-Process "$dir\A30Rosa.exe" '--uninstall --quiet' -Wait -PassThru
+          Start-Sleep 5
+          if ($p.ExitCode -ne 0 -or (Test-Path $dir)) { throw 'La desinstalación dejó archivos' }
+          'Todo correcto'
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: A30Rosa-sin-firmar
+          path: target/x86_64-pc-windows-msvc/release/A30Rosa.exe
+          if-no-files-found: error

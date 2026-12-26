@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A30 Rosa</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23f49abf'/><path d='M8 18a8 8 0 0 1 16 0' fill='none' stroke='white' stroke-width='2.4'/><rect x='6' y='17' width='5' height='8' rx='2.2' fill='white'/><rect x='21' y='17' width='5' height='8' rx='2.2' fill='white'/></svg>">
+<style>
+:root{--bg:#fff3f7;--card:#fffafc;--line:#f8d7e4;--ink:#5b3347;--soft:#8f5f77;--pink:#f49abf;--deep:#b83a72;--rose:#ffe0ec;--lila:#ece2fb;--mint:#d9f3e8;--peach:#ffe6d6;--track:#f7dbe6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif}
+main{max-width:460px;margin:0 auto;padding:18px 16px 28px;display:grid;gap:14px}
+header{display:flex;align-items:center;gap:12px}
+header svg{width:46px;height:46px;flex:none}
+h1{font-size:21px;margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:15px;margin:0 0 10px;font-weight:650}
+.status{font-size:13px;color:var(--soft)}
+section{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px}
+.hero{background:var(--rose)}
+.row{display:flex;align-items:center;gap:10px}
+.row+.row{margin-top:12px}
+.grow{flex:1;min-width:0}
+.big{font-size:44px;font-weight:650;line-height:1;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.num{width:46px;text-align:right;font-variant-numeric:tabular-nums;color:var(--soft);font-size:13px}
+.name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+small,.hint{color:var(--soft);font-size:13px}
+.hint{margin:8px 0 0}
+button{font:inherit;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 12px;cursor:pointer}
+button:hover{border-color:var(--pink)}
+button[aria-pressed=true]{background:var(--deep);border-color:var(--deep);color:#fff}
+:focus-visible{outline:3px solid var(--deep);outline-offset:2px}
+:disabled{opacity:.5;cursor:default}
+input[type=range]{--v:50%;appearance:none;width:100%;height:24px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:10px;border-radius:9px;background:linear-gradient(to right,var(--pink) var(--v),var(--track) var(--v))}
+.hero input[type=range]::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--pink) var(--v),#fff var(--v))}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:22px;height:22px;margin-top:-6px;border-radius:50%;background:#fff;border:5px solid var(--deep)}
+.profiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.profiles button{border:0;padding:12px 4px;border-radius:16px;font-size:13px}
+.profiles button span{display:block;font-size:21px;margin-bottom:2px}
+.profiles button:nth-child(1){background:var(--lila)}
+.profiles button:nth-child(2){background:var(--rose)}
+.profiles button:nth-child(3){background:var(--mint)}
+.profiles button:nth-child(4){background:var(--peach)}
+.profiles.saving button{box-shadow:inset 0 0 0 2px var(--deep)}
+label.sw{display:flex;gap:12px;align-items:center;cursor:pointer}
+label.sw+*, *+label.sw{margin-top:14px}
+.sw input{appearance:none;flex:none;width:42px;height:24px;border-radius:20px;background:#dcbfcc;position:relative;margin:0;cursor:pointer;transition:background .15s}
+.sw input::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:3px;left:3px;transition:left .15s}
+.sw input:checked{background:var(--deep)}
+.sw input:checked::after{left:21px}
+.sw small{display:block}
+select{font:inherit;color:inherit;width:100%;padding:9px 10px;border-radius:12px;border:1px solid var(--line);background:#fff}
+summary{cursor:pointer;font-weight:650}
+pre{max-height:220px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px;font:12px/1.5 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;margin:10px 0 0}
+.toast{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:var(--ink);color:#fff;padding:9px 16px;border-radius:14px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90%}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="16" fill="#f49abf"/><path d="M8 18a8 8 0 0 1 16 0" fill="none" stroke="#fff" stroke-width="2.4"/><rect x="6" y="17" width="5" height="8" rx="2.2" fill="#fff"/><rect x="21" y="17" width="5" height="8" rx="2.2" fill="#fff"/></svg>
+  <div class="grow"><h1>A30 Rosa</h1><div class="status" id="status" role="status">Conectando…</div></div>
+</header>
+
+<section class="hero">
+  <div class="row"><h2 class="grow" style="margin:0">Volumen</h2><button id="outMute" aria-pressed="false">Silenciar</button></div>
+  <div class="row"><div class="big" id="outNum">–</div><div class="grow"><input type="range" id="out" min="0" max="100" aria-label="Volumen de los A30"></div></div>
+  <div class="row"><button id="resync" class="grow">Resincronizar volumen</button></div>
+  <p class="hint">Úsalo si vuelven sonando más fuerte de lo que marca aquí.</p>
+</section>
+
+<section>
+  <div class="row" style="margin-bottom:12px"><h2 class="grow" style="margin:0">Perfiles</h2><button id="saveMode" aria-pressed="false">Guardar actual</button></div>
+  <div class="profiles" id="profiles"></div>
+  <p class="hint" id="profHint">Cada perfil ajusta el volumen y el micrófono.</p>
+</section>
+
+<section>
+  <div class="row"><h2 class="grow" style="margin:0">Micrófono</h2><button id="micMute" aria-pressed="false">Silenciar</button></div>
+  <div class="row"><div class="grow"><input type="range" id="mic" min="0" max="100" aria-label="Nivel del micrófono"></div><div class="num" id="micNum">–</div></div>
+</section>
+
+<section>
+  <h2>Mezcla por aplicación</h2>
+  <div id="apps"></div>
+</section>
+
+<section>
+  <h2>Cuidado del volumen</h2>
+  <label class="sw"><input type="checkbox" id="restore"><span>Restaurar al reconectar<small>Vuelve al último volumen que usaste.</small></span></label>
+  <label class="sw"><input type="checkbox" id="auto"><span>Resincronizar automáticamente<small>Reenvía el volumen si el receptor avisa de un cambio.</small></span></label>
+  <label class="sw"><input type="checkbox" id="limit"><span>Tope de volumen<small>Windows no podrá pasar de este nivel.</small></span></label>
+  <div class="row"><div class="grow"><input type="range" id="cap" min="10" max="100" aria-label="Tope de volumen"></div><div class="num" id="capNum"></div></div>
+</section>
+
+<section>
+  <h2><label for="output">Salida de audio de la PC</label></h2>
+  <select id="output"></select>
+  <label class="sw"><input type="checkbox" id="autostart"><span>Iniciar con Windows<small id="autoHint"></small></span></label>
+</section>
+
+<section>
+  <details id="diag"><summary>Diagnóstico</summary>
+    <p class="hint">Desconecta los A30, úsalos en otro dispositivo y vuelve. Si se repite el fallo, pulsa el botón en ese momento.</p>
+    <div class="row" style="margin-top:10px"><button id="mark" class="grow">Acaba de fallar</button><button id="copy" class="grow">Copiar registro</button></div>
+    <pre id="log" tabindex="0" aria-label="Registro"></pre>
+  </details>
+</section>
+</main>
+<div class="toast" id="toast" role="status"></div>
+<script>
+const T="__TOKEN__",$=i=>document.getElementById(i);
+let S=null,saving=false,hold=0,toastT;
+const pct=x=>Math.round(x*100);
+function toast(m){$("toast").textContent=m;$("toast").classList.add("on");clearTimeout(toastT);toastT=setTimeout(()=>$("toast").classList.remove("on"),2200)}
+async function act(b,ok){
+  hold=Date.now()+700;
+  try{
+    const r=await(await fetch("/api/do",{method:"POST",headers:{"X-A30":T},body:JSON.stringify(b)})).json();
+    if(!r.ok)toast("No se pudo aplicar. ¿Están conectados los A30?");else if(ok)toast(ok);
+    return r.ok;
+  }catch{toast("A30 Rosa no responde. Ábrelo de nuevo.")}
+}
+// Al arrastrar solo se envía el valor más reciente.
+const pend={},busy={};
+async function slide(k,b){pend[k]=b;if(busy[k])return;busy[k]=true;while(pend[k]){const x=pend[k];delete pend[k];await act(x)}busy[k]=false}
+function paint(r,v){if(document.activeElement!==r||Date.now()>hold)r.value=v;r.style.setProperty("--v",(r.value-r.min)/(r.max-r.min)*100+"%")}
+function mute(b,m){b.setAttribute("aria-pressed",m);b.textContent=m?"Silenciado":"Silenciar"}
+
+function apps(list){
+  const box=$("apps");
+  if(!list.length){box.innerHTML='<small>Cuando algo suene, aparecerá aquí.</small>';box.dataset.k="";return}
+  const k=JSON.stringify(list.map(a=>a.name));
+  if(box.dataset.k!==k){
+    box.dataset.k=k;box.textContent="";
+    for(const a of list){
+      const d=document.createElement("div");d.className="row";
+      const g=document.createElement("div");g.className="grow";
+      const n=document.createElement("div");n.className="name";n.textContent=a.name;
+      const r=document.createElement("input");r.type="range";r.min=0;r.max=100;r.setAttribute("aria-label","Volumen de "+a.name);
+      const u=document.createElement("div");u.className="num";
+      const b=document.createElement("button");b.setAttribute("aria-label","Silenciar "+a.name);
+      r.oninput=()=>{u.textContent=r.value+" %";hold=Date.now()+700;paint(r,r.value);slide("app:"+a.name,{do:"app",name:a.name,vol:r.value/100})};
+      b.onclick=()=>act({do:"app",name:a.name,muted:b.getAttribute("aria-pressed")!=="true"}).then(load);
+      g.append(n,r);d.append(g,u,b);box.append(d);
+    }
+  }
+  list.forEach((a,i)=>{const d=box.children[i],r=d.querySelector("input");paint(r,pct(a.vol));d.querySelector(".num").textContent=r.value+" %";const b=d.querySelector("button");b.setAttribute("aria-pressed",a.muted);b.textContent=a.muted?"🔇":"🔊"});
+}
+function render(){
+  const o=S.out,m=S.mic,c=S.cfg;
+  $("status").textContent=o?"Receptor conectado":"No encuentro los A30. Conecta el receptor USB.";
+  for(const i of["out","outMute","resync"])$(i).disabled=!o;
+  for(const i of["mic","micMute"])$(i).disabled=!m;
+  if(o){paint($("out"),pct(o.vol));$("outNum").textContent=$("out").value;mute($("outMute"),o.muted)}else $("outNum").textContent="–";
+  if(m){paint($("mic"),pct(m.vol));$("micNum").textContent=$("mic").value+" %";mute($("micMute"),m.muted)}else $("micNum").textContent="–";
+  const p=$("profiles");
+  if(!p.children.length)c.profiles.forEach((x,i)=>{const b=document.createElement("button"),s=document.createElement("span");s.textContent=x.icon;s.setAttribute("aria-hidden","true");b.append(s,x.name);
+    b.onclick=async()=>{if(saving){setSaving(false);await act({do:"profile_save",i},"Guardado en "+x.name)}else await act({do:"profile",i},"Perfil "+x.name);load()};p.append(b)});
+  c.profiles.forEach((x,i)=>p.children[i].title=`Volumen ${pct(x.vol)} %, micrófono ${pct(x.mic)} %`);
+  apps(S.apps);
+  $("restore").checked=c.restore;$("auto").checked=c.auto_resync;$("limit").checked=c.limit;
+  paint($("cap"),pct(c.cap));$("cap").disabled=!c.limit;$("capNum").textContent=$("cap").value+" %";
+  const sel=$("output"),k=JSON.stringify(S.outputs);
+  if(sel.dataset.k!==k&&document.activeElement!==sel){sel.dataset.k=k;sel.textContent="";for(const e of S.outputs)sel.add(new Option(e.name,e.id,e.default,e.default))}
+  $("autostart").checked=S.autostart;$("autostart").disabled=!S.installed;
+  $("autoHint").textContent=S.installed?"Se queda en la bandeja cuidando el volumen.":"Disponible después de instalar.";
+  if($("diag").open)$("log").textContent=S.log.join("\n");
+}
+async function load(){
+  try{const r=await fetch("/api/state",{headers:{"X-A30":T}});if(r.status===403)return location.reload();S=await r.json();if(Date.now()>hold)render()}
+  catch{$("status").textContent="A30 Rosa está cerrado. Ábrelo de nuevo."}
+}
+function setSaving(v){saving=v;$("saveMode").setAttribute("aria-pressed",v);$("profiles").classList.toggle("saving",v);$("profHint").textContent=v?"Elige en qué perfil guardar los niveles actuales.":"Cada perfil ajusta el volumen y el micrófono."}
+$("out").oninput=e=>{let v=+e.target.value;if(S?.cfg.limit)v=Math.min(v,pct(S.cfg.cap));e.target.value=v;$("outNum").textContent=v;hold=Date.now()+700;paint(e.target,v);slide("out",{do:"out",vol:v/100})};
+$("mic").oninput=e=>{$("micNum").textContent=e.target.value+" %";hold=Date.now()+700;paint(e.target,e.target.value);slide("mic",{do:"mic",vol:e.target.value/100})};
+$("cap").oninput=e=>{$("capNum").textContent=e.target.value+" %";hold=Date.now()+700;paint(e.target,e.target.value);if(S)S.cfg.cap=e.target.value/100;slide("cap",{do:"cfg",cap:e.target.value/100})};
+$("outMute").onclick=()=>act({do:"out",muted:!S.out.muted}).then(()=>{hold=0;load()});
+$("micMute").onclick=()=>act({do:"mic",muted:!S.mic.muted}).then(()=>{hold=0;load()});
+$("resync").onclick=()=>act({do:"resync"},"Volumen resincronizado");
+$("saveMode").onclick=()=>setSaving(!saving);
+for(const[i,k]of[["restore","restore"],["auto","auto_resync"],["limit","limit"]])$(i).onchange=e=>act({do:"cfg",[k]:e.target.checked}).then(()=>{hold=0;load()});
+$("output").onchange=e=>{const id=e.target.value;e.target.blur();act({do:"default",id},"Salida cambiada")};
+$("autostart").onchange=e=>act({do:"autostart",on:e.target.checked}).then(()=>{hold=0;load()});
+$("mark").onclick=()=>act({do:"mark"},"Momento marcado").then(()=>{hold=0;load()});
+$("copy").onclick=async()=>{try{await navigator.clipboard.writeText([...S.log].reverse().join("\n"));toast("Registro copiado")}catch{toast("No se pudo copiar")}};
+$("diag").ontoggle=()=>S&&render();
+load();setInterval(()=>{if(!document.hidden)load()},1000);
+</script>
+</body>
+</html>
