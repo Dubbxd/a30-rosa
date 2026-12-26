@@ -1,0 +1,26 @@
+# A30 Rosa 🎀
+
+Panel ultraligero en Rust para usar los audífonos Astro A30 en Windows, en tonos rosa pastel.
+
+> En desarrollo: todavía no hay una versión publicada.
+
+- Volumen, micrófono y mezcla por aplicación
+- Tope de volumen y restauración al reconectar
+- Cuatro perfiles
+- Selección de la salida de audio
+- Registro de diagnóstico para entender los saltos de volumen al reconectar
+
+El panel solo es accesible desde tu PC (`127.0.0.1`) y la app no envía datos a internet.
+Los reportes USB propietarios de los audífonos solo se leen; nunca se les escribe.
+
+EQ interno, sidetone, noise gate y batería no están disponibles: su protocolo no está documentado.
+
+## Compilar
+
+```
+cargo build --release
+```
+
+`A30Rosa.exe --install` instala para el usuario actual y `--uninstall` lo quita.
+
+Proyecto independiente, sin relación con Logitech ni ASTRO Gaming. Licencia MIT.
