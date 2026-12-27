@@ -179,7 +179,7 @@ static class Audio {
             float vol; int mute; v.Get(out vol); v.GetMute(out mute);
             r.Add(new Dictionary<string, object> { { "name", name }, { "vol", vol }, { "muted", mute != 0 }, { "active", active } });
         });
-        return r.OrderBy(d => !(bool)d["active"]).ThenBy(d => ((string)d["name"]).ToLowerInvariant()).ToList();
+        return r.OrderBy(d => ((string)d["name"]).ToLowerInvariant()).ToList();
     }
     public static void SetApp(string app, float? vol, bool? mute) {
         EachSession((name, active, v) => {
@@ -226,34 +226,48 @@ class Halo : Form {
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+    delegate void WinEvent(IntPtr hook, uint e, IntPtr h, int obj, int child, uint thread, uint time);
+    [DllImport("user32.dll")] static extern IntPtr SetWinEventHook(uint from, uint to, IntPtr mod, WinEvent f, uint pid, uint tid, uint flags);
+    [DllImport("user32.dll")] static extern bool UnhookWinEvent(IntPtr hook);
+    readonly WinEvent onEvent; IntPtr panel, moveHook;
 
-    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 60 };
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 250 };
     readonly int outer, inner, bar; int height; Rectangle last; bool shown;
 
     public Halo() {
-        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; Text = "A30 Rosa halo";
+        FormBorderStyle = FormBorderStyle.None; // sin ShowInTaskbar=false: crearia una ventana oculta en medio 
+        StartPosition = FormStartPosition.Manual; Text = "A30 Rosa halo";
         float s = App.Scale(); outer = (int)(64 * s); inner = (int)(24 * s); bar = (int)(32 * s);
         CreateHandle(); timer.Tick += (a, b) => Follow(); timer.Start();
+        // Avisos de Windows: cambio de ventana activa y movimiento del panel. El temporizador es solo un respaldo.
+        onEvent = (k, e, h, obj, child, thread, time) => { if (e == 3 || e == 0x8004 || (h == panel && obj == 0)) Follow(); };
+        SetWinEventHook(3, 3, IntPtr.Zero, onEvent, 0, 0, 0);
+        SetWinEventHook(0x8004, 0x8004, IntPtr.Zero, onEvent, 0, 0, 0); // cambio de orden entre ventanas
     }
     protected override CreateParams CreateParams {
-        get { var c = base.CreateParams; c.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x08000000; return c; } // capas, clics a traves, sin barra, sin foco
+        get { var c = base.CreateParams; c.ExStyle = (c.ExStyle | 0x80000 | 0x20 | 0x80 | 0x08000000) & ~0x40000; return c; } // capas, clics a traves, sin barra, sin foco
     }
     protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
 
     void Follow() {
         IntPtr p = App.PanelWindow();
+        if (p != panel) {
+            if (moveHook != IntPtr.Zero) { UnhookWinEvent(moveHook); moveHook = IntPtr.Zero; }
+            panel = p; uint pid;
+            if (p != IntPtr.Zero) { uint tid = GetWindowThreadProcessId(p, out pid); moveHook = SetWinEventHook(0x800B, 0x800B, IntPtr.Zero, onEvent, pid, tid, 0); }
+        }
         if (p == IntPtr.Zero || IsIconic(p) || IsZoomed(p) || !IsWindowVisible(p)) {
             if (shown) { App.ShowWindow(Handle, 0); shown = false; }
-            timer.Interval = p == IntPtr.Zero ? 500 : 120; return;
+            return;
         }
-        timer.Interval = 60;
         Rectangle r = App.Visible(p); r = Rectangle.FromLTRB(r.Left, r.Top + bar, r.Right, r.Bottom); if (r.Height < 50) return; // bajo el titulo
         if (r.Height != height) { height = r.Height; Paint(); }
-        IntPtr above = GetWindow(p, 3);
-        if (shown && above == Handle && r == last) return;
-        uint flags = 0x51; // sin cambiar tamano, sin activar, mostrar
-        if (above == Handle) flags |= 4;
-        else if (above != IntPtr.Zero && (GetWindowLong(above, -20) & 8) != 0) above = IntPtr.Zero; // no colarse entre las siempre visibles
+        // Primera ventana visible por encima del panel; las ocultas no importan.
+        IntPtr above = GetWindow(p, 3); while (above != IntPtr.Zero && above != Handle && !IsWindowVisible(above)) above = GetWindow(above, 3);
+        bool placed = shown && above == Handle; if (placed && r == last) return;
+        uint flags = placed ? 0x15u : 0x51u; // colocado: solo mover; si no, tambien ordenar y mostrar
+        if (above == Handle || (above != IntPtr.Zero && (GetWindowLong(above, -20) & 8) != 0)) above = IntPtr.Zero; // no colarse entre las siempre visibles
         App.SetWindowPos(Handle, above, r.Left - outer, r.Top, 0, 0, flags);
         last = r; shown = true;
     }

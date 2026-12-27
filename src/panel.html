@@ -87,14 +87,12 @@ input[type=range]::-webkit-slider-thumb{width:32px;height:22px;border-radius:12p
 .toast{background:rgba(91,51,71,.92);border:1px solid rgba(255,255,255,.35)}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){section,.hero,button,select,pre{background:#fff9fc;backdrop-filter:none}body::before{display:none}}
 /* Barra lateral: se desplaza el contenido, no la ventana, y el fondo queda continuo. */
-@property --thumb{syntax:"<color>";inherits:true;initial-value:transparent}
 html,body{height:100%;overflow:hidden}
-main{max-width:none;height:100%;overflow-y:auto;align-content:start;padding:26px 6px 64px 22px;scrollbar-gutter:stable;outline:0;--thumb:transparent;transition:--thumb .35s}
-main.scrolling{--thumb:#dd7ba9}
+main{max-width:none;height:100%;overflow-y:auto;align-content:start;padding:26px 6px 64px 22px;scrollbar-gutter:stable;outline:0}
 ::-webkit-scrollbar{width:10px;height:10px}
 ::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:none}
-::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:9px;background:var(--thumb) padding-box}
-pre{--thumb:#dd7ba9}
+::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:9px;background:#dd7ba9 padding-box}
+main:not(.scrolling)::-webkit-scrollbar-thumb{background:none}
 /* El contenido se disuelve al llegar arriba, abajo y a la izquierda. */
 body::after{content:"";position:fixed;inset:0;z-index:5;pointer-events:none;background:
   linear-gradient(#ffbed6,transparent) top/100% 20px no-repeat,

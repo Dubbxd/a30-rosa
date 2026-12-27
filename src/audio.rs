@@ -185,7 +185,7 @@ pub fn apps(id: &str) -> Res<Vec<App>> {
             None => out.push(App { name, vol, muted, active }),
         }
     })?;
-    out.sort_by_key(|a| (!a.active, a.name.to_lowercase()));
+    out.sort_by_key(|a| a.name.to_lowercase()); // orden fijo: la lista no salta al empezar o parar un sonido
     Ok(out)
 }
 
