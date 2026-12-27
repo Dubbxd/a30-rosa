@@ -440,24 +440,55 @@ public static class App {
         Action<string, object> set = (k, v) => l.GetType().InvokeMember(k, BindingFlags.SetProperty, null, l, new object[] { v });
         set("TargetPath", Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"));
         set("Arguments", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + Path.Combine(dir, "A30Rosa.ps1") + "\"" + (background ? " -Fondo" : ""));
-        set("WorkingDirectory", dir); set("IconLocation", Path.Combine(dir, "a30.ico")); set("WindowStyle", 7); set("Description", "Panel de los Astro A30");
+        set("WorkingDirectory", dir); set("IconLocation", Path.Combine(dir, "lazo.ico")); set("WindowStyle", 7); set("Description", "Panel de los Astro A30");
         l.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
         Marshal.ReleaseComObject(l); Marshal.ReleaseComObject(sh);
     }
+    // Icono "Lazo", en una cuadricula de 64. El mismo dibujo esta en src/panel.html.
+    static GraphicsPath Round(float x, float y, float w, float h, float r) {
+        var p = new GraphicsPath(); float d = r * 2;
+        p.AddArc(x, y, d, d, 180, 90); p.AddArc(x + w - d, y, d, d, 270, 90); p.AddArc(x + w - d, y + h - d, d, d, 0, 90); p.AddArc(x, y + h - d, d, d, 90, 90);
+        p.CloseFigure(); return p;
+    }
     static Bitmap Draw(int n) {
-        var b = new Bitmap(n, n, PixelFormat.Format32bppArgb); float u = n / 32f;
-        using (var g = Graphics.FromImage(b)) using (var bg = new LinearGradientBrush(new Rectangle(0, 0, n, n), Color.FromArgb(250, 168, 204), Color.FromArgb(236, 128, 172), 90f)) using (var pen = new Pen(Color.White, 2.4f * u)) {
-            g.SmoothingMode = SmoothingMode.AntiAlias; g.FillEllipse(bg, 0, 0, n - 1, n - 1); g.DrawArc(pen, 8 * u, 9 * u, 16 * u, 17 * u, 180, 180);
-            foreach (float x in new[] { 6f, 21f }) { g.FillEllipse(Brushes.White, x * u, 16 * u, 5 * u, 5 * u); g.FillRectangle(Brushes.White, x * u, 18.5f * u, 5 * u, 4 * u); g.FillEllipse(Brushes.White, x * u, 20 * u, 5 * u, 5 * u); }
+        var b = new Bitmap(n, n, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(b)) {
+            g.SmoothingMode = SmoothingMode.AntiAlias; g.PixelOffsetMode = PixelOffsetMode.HighQuality; g.ScaleTransform(n / 64f, n / 64f);
+            using (var bg = new LinearGradientBrush(new PointF(0, 0), new PointF(64, 64), Color.White, Color.White)) using (var p = Round(1, 1, 62, 62, 19)) {
+                bg.InterpolationColors = new ColorBlend { Colors = new[] { Color.FromArgb(255, 156, 196), Color.FromArgb(243, 169, 214), Color.FromArgb(201, 176, 247) }, Positions = new[] { 0f, 0.55f, 1f } };
+                g.FillPath(bg, p);
+            }
+            if (n >= 32) { // en tamanos chicos el brillo solo ensucia
+                using (var sh = new LinearGradientBrush(new RectangleF(0, 3, 64, 30), Color.FromArgb(150, 255, 255, 255), Color.FromArgb(0, 255, 255, 255), 90f)) using (var p = Round(5, 4.5f, 54, 26, 13)) g.FillPath(sh, p);
+                using (var edge = new Pen(Color.FromArgb(190, 255, 255, 255), 1.5f)) using (var p = Round(2, 2, 60, 60, 18)) g.DrawPath(edge, p);
+            }
+            using (var band = new Pen(Color.White, 5.5f) { StartCap = LineCap.Round, EndCap = LineCap.Round }) using (var p = new GraphicsPath()) {
+                p.AddLine(17, 40, 17, 36); p.AddArc(17, 21, 30, 30, 180, 180); p.AddLine(47, 36, 47, 40); g.DrawPath(band, p);
+            }
+            foreach (float x in new[] { 11f, 41f }) using (var p = Round(x, 35, 12, 18, 6)) g.FillPath(Brushes.White, p);
+            using (var rose = new SolidBrush(Color.FromArgb(184, 58, 114))) using (var soft = new Pen(Color.FromArgb(184, 58, 114), 4) { LineJoin = LineJoin.Round })
+                foreach (float x in new[] { 20f, 44f }) { var t = new[] { new PointF(32, 20), new PointF(x, 13.5f), new PointF(x, 26.5f) }; g.FillPolygon(rose, t); g.DrawPolygon(soft, t); }
+            using (var knot = new SolidBrush(Color.FromArgb(143, 36, 86))) using (var p = Round(28.5f, 16, 7, 8, 3)) g.FillPath(knot, p);
         }
         return b;
     }
+    static byte[] Dib(Bitmap b) {
+        int n = b.Width; var m = new MemoryStream(); var w = new BinaryWriter(m);
+        w.Write(40); w.Write(n); w.Write(2 * n); w.Write((short)1); w.Write((short)32); w.Write(new byte[24]);
+        for (int y = n - 1; y >= 0; y--) for (int x = 0; x < n; x++) w.Write(b.GetPixel(x, y).ToArgb());
+        w.Write(new byte[(n + 31) / 32 * 4 * n]); return m.ToArray();
+    }
     public static void WriteIcon(string path) {
-        using (var b = Draw(256)) using (var m = new MemoryStream()) using (var w = new BinaryWriter(File.Create(path))) {
-            b.Save(m, ImageFormat.Png); byte[] p = m.ToArray();
-            w.Write((short)0); w.Write((short)1); w.Write((short)1); w.Write(new byte[] { 0, 0, 0, 0 }); w.Write((short)1); w.Write((short)32); w.Write(p.Length); w.Write(22); w.Write(p);
+        int[] sizes = { 16, 20, 24, 32, 48, 64, 256 };
+        var data = sizes.Select(n => { using (var b = Draw(n)) { if (n < 256) return Dib(b); var m = new MemoryStream(); b.Save(m, ImageFormat.Png); return m.ToArray(); } }).ToList();
+        using (var w = new BinaryWriter(File.Create(path))) {
+            w.Write((short)0); w.Write((short)1); w.Write((short)sizes.Length); int off = 6 + 16 * sizes.Length;
+            for (int i = 0; i < sizes.Length; i++) { byte s = (byte)sizes[i]; w.Write(s); w.Write(s); w.Write((short)0); w.Write((short)1); w.Write((short)32); w.Write(data[i].Length); w.Write(off); off += data[i].Length; }
+            foreach (var d in data) w.Write(d);
         }
     }
+    // Tamano real del icono de la bandeja segun la escala de la pantalla.
+    static int TraySize() { int n = 16; var t = new Thread(() => { SetThreadDpiAwarenessContext(new IntPtr(-4)); n = (int)(16 * GetDpiForSystem() / 96); }); t.Start(); t.Join(); return n; }
     static IntPtr PanelWindow() { return FindWindow("Chrome_WidgetWin_1", "A30 Rosa"); }
     // Acopla el panel al borde derecho, a toda la altura libre de la pantalla principal.
     static void Dock(IntPtr h) {
@@ -507,7 +538,7 @@ public static class App {
         menu.Items.Add("Resincronizar volumen", null, (a, b) => ThreadPool.QueueUserWorkItem(_ => { try { Resync(); } catch (Exception) { } }));
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Salir", null, (a, b) => Application.Exit());
-        using (var bmp = Draw(32)) {
+        using (var bmp = Draw(TraySize())) {
             IntPtr h = bmp.GetHicon();
             tray = new NotifyIcon { Icon = Icon.FromHandle(h), Text = "A30 Rosa", ContextMenuStrip = menu, Visible = true };
             tray.MouseClick += (a, b) => { if (b.Button == MouseButtons.Left) OpenPanel(port); };

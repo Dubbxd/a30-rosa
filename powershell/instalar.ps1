@@ -3,7 +3,7 @@
 #   instalar.ps1 -Desinstalar  quita la app, sus ajustes y sus accesos directos
 param([switch]$Desinstalar, [string]$Destino = (Join-Path $env:USERPROFILE 'A30Rosa'))
 $ErrorActionPreference = 'Stop'
-$propios = 'A30Rosa.ps1', 'A30Rosa.cs', 'panel.html', 'a30.ico', 'instalar.ps1', 'instalado'
+$propios = 'A30Rosa.ps1', 'A30Rosa.cs', 'panel.html', 'lazo.ico', 'a30.ico', 'instalar.ps1', 'instalado'
 $enlaces = @(
     (Join-Path ([Environment]::GetFolderPath('Desktop')) 'A30 Rosa.lnk'),
     (Join-Path ([Environment]::GetFolderPath('Programs')) 'A30 Rosa.lnk'))
@@ -33,7 +33,8 @@ foreach ($f in (Join-Path $PSScriptRoot 'A30Rosa.ps1'), (Join-Path $PSScriptRoot
     if ($f -ne $d) { Copy-Item $f $d -Force }
 }
 Add-Type -Path (Join-Path $Destino 'A30Rosa.cs') -ReferencedAssemblies System.Core, System.Drawing, System.Windows.Forms, System.Web.Extensions
-[A30RosaPS.App]::WriteIcon((Join-Path $Destino 'a30.ico'))
+[A30RosaPS.App]::WriteIcon((Join-Path $Destino 'lazo.ico'))
+$viejo = Join-Path $Destino 'a30.ico'; if (Test-Path $viejo) { Remove-Item $viejo -Confirm:$false }
 foreach ($l in $enlaces) { [A30RosaPS.App]::Shortcut($l, $Destino, $false) }
 Set-Content (Join-Path $Destino 'instalado') (Get-Date -Format s)
 Start-Process $enlaces[0]
