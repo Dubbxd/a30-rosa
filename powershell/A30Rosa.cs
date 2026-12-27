@@ -209,6 +209,85 @@ public class Config {
     public float Capped(float v) { return limit ? Math.Min(v, cap) : v; }
 }
 
+// Halo translucido junto al borde izquierdo del panel, para que no corte recto contra el escritorio.
+// No recibe clics ni foco, y sigue al panel sin quedar por encima de otras ventanas.
+class Halo : Form {
+    [StructLayout(LayoutKind.Sequential)] struct PT { public int X, Y; }
+    [StructLayout(LayoutKind.Sequential, Pack = 1)] struct BLEND { public byte Op, Flags, Alpha, Format; }
+    [DllImport("user32.dll", SetLastError = true)] static extern bool UpdateLayeredWindow(IntPtr h, IntPtr dst, IntPtr pos, ref PT size, IntPtr src, ref PT from, int key, ref BLEND b, int flags);
+    [DllImport("user32.dll")] static extern IntPtr GetDC(IntPtr h);
+    [DllImport("user32.dll")] static extern int ReleaseDC(IntPtr h, IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr dc);
+    [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr dc, IntPtr o);
+    [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr o);
+    [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsZoomed(IntPtr h);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
+    [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
+
+    readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 60 };
+    readonly int outer, inner; int height; Rectangle last; bool shown;
+
+    public Halo() {
+        FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; Text = "A30 Rosa halo";
+        float s = App.Scale(); outer = (int)(64 * s); inner = (int)(24 * s);
+        CreateHandle(); timer.Tick += (a, b) => Follow(); timer.Start();
+    }
+    protected override CreateParams CreateParams {
+        get { var c = base.CreateParams; c.ExStyle |= 0x80000 | 0x20 | 0x80 | 0x08000000; return c; } // capas, clics a traves, sin barra, sin foco
+    }
+    protected override void SetVisibleCore(bool v) { base.SetVisibleCore(false); }
+
+    void Follow() {
+        IntPtr p = App.PanelWindow();
+        if (p == IntPtr.Zero || IsIconic(p) || IsZoomed(p) || !IsWindowVisible(p)) {
+            if (shown) { App.ShowWindow(Handle, 0); shown = false; }
+            timer.Interval = p == IntPtr.Zero ? 500 : 120; return;
+        }
+        timer.Interval = 60;
+        Rectangle r = App.Visible(p); if (r.Height < 50) return;
+        if (r.Height != height) { height = r.Height; Paint(); }
+        IntPtr above = GetWindow(p, 3);
+        if (shown && above == Handle && r == last) return;
+        uint flags = 0x51; // sin cambiar tamano, sin activar, mostrar
+        if (above == Handle) flags |= 4;
+        else if (above != IntPtr.Zero && (GetWindowLong(above, -20) & 8) != 0) above = IntPtr.Zero; // no colarse entre las siempre visibles
+        App.SetWindowPos(Handle, above, r.Left - outer, r.Top, 0, 0, flags);
+        last = r; shown = true;
+    }
+    static double Ease(double x) { x = Math.Max(0, Math.Min(1, x)); return x * x * (3 - 2 * x); }
+
+    new void Paint() {
+        int w = outer + inner, h = height; var px = new int[w * h];
+        // Los mismos tonos que el fondo del panel tiene en su lado izquierdo.
+        double[] at = { 0, .10, .32, .52, .74, .94, 1 };
+        int[][] col = { new[] { 255, 190, 214 }, new[] { 255, 178, 210 }, new[] { 255, 214, 226 }, new[] { 255, 214, 188 }, new[] { 238, 226, 232 }, new[] { 200, 238, 220 }, new[] { 255, 238, 246 } };
+        for (int y = 0; y < h; y++) {
+            double v = (double)y / h; int k = 0; while (k < at.Length - 2 && v > at[k + 1]) k++;
+            double m = Ease((v - at[k]) / (at[k + 1] - at[k]));
+            double wave = .5 + .28 * Math.Sin(v * 9.5 + .6) + .22 * Math.Sin(v * 21 + 2);       // contorno organico
+            double ends = Ease(y / (outer * .8)) * Ease((h - 1 - y) / (outer * .8));          // se apaga en las esquinas
+            double reach = outer * (.45 + .55 * wave) * (.35 + .65 * ends), peak = .97 * (.2 + .8 * ends);
+            for (int x = 0; x < w; x++) {
+                double d = outer - x - .5, a = d >= 0 ? Math.Pow(Math.Max(0, 1 - d / reach), 1.4) : Ease(1 + d / inner);
+                a *= peak; int A = (int)(a * 255 + .5), c = A << 24;
+                for (int i = 0; i < 3; i++) c |= (int)((col[k][i] + (col[k + 1][i] - col[k][i]) * m) * a + .5) << (16 - 8 * i); // alfa premultiplicado
+                px[y * w + x] = c;
+            }
+        }
+        using (var bmp = new Bitmap(w, h, PixelFormat.Format32bppPArgb)) {
+            var bits = bmp.LockBits(new Rectangle(0, 0, w, h), ImageLockMode.WriteOnly, PixelFormat.Format32bppPArgb);
+            Marshal.Copy(px, 0, bits.Scan0, px.Length); bmp.UnlockBits(bits);
+            IntPtr sc = GetDC(IntPtr.Zero), dc = CreateCompatibleDC(sc), hb = bmp.GetHbitmap(Color.FromArgb(0)), old = SelectObject(dc, hb);
+            var size = new PT { X = w, Y = h }; var from = new PT(); var bl = new BLEND { Alpha = 255, Format = 1 };
+            UpdateLayeredWindow(Handle, IntPtr.Zero, IntPtr.Zero, ref size, dc, ref from, 0, ref bl, 2);
+            SelectObject(dc, old); DeleteObject(hb); DeleteDC(dc); ReleaseDC(IntPtr.Zero, sc);
+        }
+    }
+}
+
 public static class App {
     [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern SafeFileHandle CreateFile(string n, uint access, uint share, IntPtr sec, uint disp, uint flags, IntPtr t);
@@ -216,13 +295,15 @@ public static class App {
     [StructLayout(LayoutKind.Sequential)] struct RECT { public int L, T, R, B; }
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
     [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
-    [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint flags);
-    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int cmd);
+    [DllImport("user32.dll")] internal static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int w, int t, uint flags);
+    [DllImport("user32.dll")] internal static extern bool ShowWindow(IntPtr h, int cmd);
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
     [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint m, IntPtr w, IntPtr l);
     [DllImport("user32.dll")] static extern bool SystemParametersInfo(uint a, uint b, out RECT r, uint f);
     [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr c);
     [DllImport("user32.dll")] static extern uint GetDpiForSystem();
+    [DllImport("user32.dll")] static extern IntPtr SendMessageTimeout(IntPtr h, uint m, IntPtr w, IntPtr l, uint flags, uint ms, out IntPtr res);
+    [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int a, ref int v, int size);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int a, out RECT r, int size);
 
     static string home, data, page, token; static int port;
@@ -440,7 +521,7 @@ public static class App {
         Action<string, object> set = (k, v) => l.GetType().InvokeMember(k, BindingFlags.SetProperty, null, l, new object[] { v });
         set("TargetPath", Path.Combine(Environment.SystemDirectory, @"WindowsPowerShell\v1.0\powershell.exe"));
         set("Arguments", "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + Path.Combine(dir, "A30Rosa.ps1") + "\"" + (background ? " -Fondo" : ""));
-        set("WorkingDirectory", dir); set("IconLocation", Path.Combine(dir, "lazo.ico")); set("WindowStyle", 7); set("Description", "Panel de los Astro A30");
+        set("WorkingDirectory", dir); set("IconLocation", Path.Combine(dir, "lazo2.ico")); set("WindowStyle", 7); set("Description", "Panel de los Astro A30");
         l.GetType().InvokeMember("Save", BindingFlags.InvokeMethod, null, l, null);
         Marshal.ReleaseComObject(l); Marshal.ReleaseComObject(sh);
     }
@@ -466,9 +547,9 @@ public static class App {
                 p.AddLine(17, 40, 17, 36); p.AddArc(17, 21, 30, 30, 180, 180); p.AddLine(47, 36, 47, 40); g.DrawPath(band, p);
             }
             foreach (float x in new[] { 11f, 41f }) using (var p = Round(x, 35, 12, 18, 6)) g.FillPath(Brushes.White, p);
-            using (var rose = new SolidBrush(Color.FromArgb(184, 58, 114))) using (var soft = new Pen(Color.FromArgb(184, 58, 114), 4) { LineJoin = LineJoin.Round })
-                foreach (float x in new[] { 20f, 44f }) { var t = new[] { new PointF(32, 20), new PointF(x, 13.5f), new PointF(x, 26.5f) }; g.FillPolygon(rose, t); g.DrawPolygon(soft, t); }
-            using (var knot = new SolidBrush(Color.FromArgb(143, 36, 86))) using (var p = Round(28.5f, 16, 7, 8, 3)) g.FillPath(knot, p);
+            using (var rose = new SolidBrush(Color.FromArgb(184, 58, 114))) using (var soft = new Pen(Color.FromArgb(184, 58, 114), 3) { LineJoin = LineJoin.Round })
+                foreach (float x in new[] { 23.5f, 40.5f }) { var t = new[] { new PointF(32, 19.5f), new PointF(x, 15), new PointF(x, 24) }; g.FillPolygon(rose, t); g.DrawPolygon(soft, t); }
+            using (var knot = new SolidBrush(Color.FromArgb(143, 36, 86))) using (var p = Round(29.3f, 16.7f, 5.4f, 5.6f, 2.3f)) g.FillPath(knot, p);
         }
         return b;
     }
@@ -489,10 +570,11 @@ public static class App {
     }
     // Tamano real del icono de la bandeja segun la escala de la pantalla.
     static int TraySize() { int n = 16; var t = new Thread(() => { SetThreadDpiAwarenessContext(new IntPtr(-4)); n = (int)(16 * GetDpiForSystem() / 96); }); t.Start(); t.Join(); return n; }
-    static IntPtr PanelWindow() { return FindWindow("Chrome_WidgetWin_1", "A30 Rosa"); }
+    internal static IntPtr PanelWindow() { return FindWindow("Chrome_WidgetWin_1", "A30 Rosa"); }
     // Acopla el panel al borde derecho, a toda la altura libre de la pantalla principal.
     static void Dock(IntPtr h) {
         SetThreadDpiAwarenessContext(new IntPtr(-4));
+        int none = -2; DwmSetWindowAttribute(h, 34, ref none, 4); // sin linea de borde
         RECT work, win, seen;
         ShowWindow(h, 9);
         if (!SystemParametersInfo(0x30, 0, out work, 0) || !GetWindowRect(h, out win)) return;
@@ -500,6 +582,19 @@ public static class App {
         int l = seen.L - win.L, t = seen.T - win.T, r = win.R - seen.R, b = win.B - seen.B, width = (int)(400 * GetDpiForSystem() / 96);
         SetWindowPos(h, IntPtr.Zero, work.R - width - l, work.T - t, width + l + r, work.B - work.T + t + b, 0x14);
     }
+    // La pagina usa un icono vacio para dejar limpio el titulo; aqui se le da el suyo a la barra de tareas.
+    static IntPtr bigIcon, smallIcon;
+    static void TaskbarIcon(IntPtr h) {
+        if (bigIcon == IntPtr.Zero) using (var b = Draw(48)) using (var c = Draw(32)) { bigIcon = b.GetHicon(); smallIcon = c.GetHicon(); }
+        for (int i = 0; i < 6; i++) { IntPtr r; SendMessageTimeout(h, 0x80, new IntPtr(1), bigIcon, 2, 1000, out r); SendMessageTimeout(h, 0x80, IntPtr.Zero, smallIcon, 2, 1000, out r); Thread.Sleep(700); }
+    }
+    // Contorno visible del panel, sin el borde invisible de Windows.
+    internal static Rectangle Visible(IntPtr h) {
+        RECT r; if (DwmGetWindowAttribute(h, 9, out r, 16) != 0) GetWindowRect(h, out r);
+        return Rectangle.FromLTRB(r.L, r.T, r.R, r.B);
+    }
+    internal static float Scale() { return GetDpiForSystem() / 96f; }
+    static void HaloLoop() { SetThreadDpiAwarenessContext(new IntPtr(-4)); using (var h = new Halo()) Application.Run(); }
     static void ClosePanel() {
         IntPtr h = PanelWindow(); if (h == IntPtr.Zero) return;
         PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero);
@@ -509,7 +604,7 @@ public static class App {
         IntPtr open = PanelWindow();
         if (open != IntPtr.Zero) { var d = new Thread(() => Dock(open)); d.Start(); d.Join(); SetForegroundWindow(open); return; }
         var th = new Thread(() => {
-            for (int i = 0; i < 100; i++) { Thread.Sleep(100); IntPtr h = PanelWindow(); if (h != IntPtr.Zero) { Thread.Sleep(150); Dock(h); return; } }
+            for (int i = 0; i < 100; i++) { Thread.Sleep(100); IntPtr h = PanelWindow(); if (h != IntPtr.Zero) { Thread.Sleep(150); Dock(h); TaskbarIcon(h); return; } }
         }); // en primer plano: termina de acoplar aunque el proceso solo abra el panel
         th.Start();
         string url = "http://127.0.0.1:" + p + "/";
@@ -533,6 +628,7 @@ public static class App {
         File.WriteAllText(F("puerto"), port.ToString());
         foreach (ThreadStart f in new ThreadStart[] { WatchVolume, WatchHid, () => Serve(l) }) new Thread(f) { IsBackground = true }.Start();
 
+        var halo = new Thread(HaloLoop) { IsBackground = true }; halo.SetApartmentState(ApartmentState.STA); halo.Start();
         var menu = new ContextMenuStrip();
         menu.Items.Add("Abrir panel", null, (a, b) => OpenPanel(port));
         menu.Items.Add("Resincronizar volumen", null, (a, b) => ThreadPool.QueueUserWorkItem(_ => { try { Resync(); } catch (Exception) { } }));
