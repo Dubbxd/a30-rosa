@@ -1,6 +1,6 @@
 # A30 Rosa 🎀
 
-Panel ultraligero en Rust para usar los audífonos Astro A30 en Windows, en tonos rosa pastel.
+Panel lateral ligero para usar los audífonos Astro A30 en Windows, en tonos rosa pastel.
 
 > En desarrollo: todavía no hay una versión publicada.
 
@@ -15,7 +15,17 @@ Los reportes USB propietarios de los audífonos solo se leen; nunca se les escri
 
 EQ interno, sidetone, noise gate y batería no están disponibles: su protocolo no está documentado.
 
-## Compilar
+## Versión PowerShell
+
+No necesita compilarse ni permisos de administrador. Se abre como barra lateral a la derecha de la pantalla.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\powershell\instalar.ps1
+```
+
+Para quitarla, añade `-Desinstalar`. Está en pruebas: aún no se ha confirmado que corrija el salto de volumen.
+
+## Compilar la versión en Rust
 
 ```
 cargo build --release

@@ -149,7 +149,7 @@ pub fn uninstall(quiet: bool) -> i32 {
     for f in ["config.json", "config.tmp", "diagnostico.log", "puerto"] {
         let _ = std::fs::remove_file(data.join(f));
     }
-    let _ = std::fs::remove_dir_all(data.join("ventana"));
+    let _ = std::fs::remove_dir_all(data.join("panel"));
     let _ = std::fs::remove_dir(&data);
     let _ = std::fs::remove_file(dir().join("a30.ico"));
     if !quiet {
