@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>A30 Rosa</title>
+<!-- Titulo en blanco: la app le pone nombre a la ventana para la barra de tareas. -->
+<title>&#x2800;&#x2800;&#x2800;</title>
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1'/>">
 <style>
 :root{--bg:#fff3f7;--card:#fffafc;--line:#f8d7e4;--ink:#5b3347;--soft:#8f5f77;--pink:#f49abf;--deep:#b83a72;--rose:#ffe0ec;--lila:#ece2fb;--mint:#d9f3e8;--peach:#ffe6d6;--track:#f7dbe6}
@@ -85,22 +86,25 @@ input[type=range]::-webkit-slider-thumb{width:32px;height:22px;border-radius:12p
 .sw input::after{background:linear-gradient(160deg,#fff,#ffe6f0);box-shadow:0 2px 4px rgba(100,30,65,.3)}
 .toast{background:rgba(91,51,71,.92);border:1px solid rgba(255,255,255,.35)}
 @media (prefers-reduced-transparency:reduce),(prefers-contrast:more){section,.hero,button,select,pre{background:#fff9fc;backdrop-filter:none}body::before{display:none}}
-/* Barra lateral: el desplazamiento sigue el mismo estilo. */
-main{max-width:none;padding:30px 16px 64px 22px}
-/* Bordes difuminados: el contenido se disuelve arriba, abajo y a la izquierda. */
+/* Barra lateral: se desplaza el contenido, no la ventana, y el fondo queda continuo. */
+@property --thumb{syntax:"<color>";inherits:true;initial-value:transparent}
+html,body{height:100%;overflow:hidden}
+main{max-width:none;height:100%;overflow-y:auto;align-content:start;padding:26px 6px 64px 22px;scrollbar-gutter:stable;outline:0;--thumb:transparent;transition:--thumb .35s}
+main.scrolling{--thumb:#dd7ba9}
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track,::-webkit-scrollbar-corner{background:none}
+::-webkit-scrollbar-thumb{border:2px solid transparent;border-radius:9px;background:var(--thumb) padding-box}
+pre{--thumb:#dd7ba9}
+/* El contenido se disuelve al llegar arriba, abajo y a la izquierda. */
 body::after{content:"";position:fixed;inset:0;z-index:5;pointer-events:none;background:
-  linear-gradient(#ffbed6,rgba(255,190,214,.72) 12px,rgba(255,190,214,.28) 26px,transparent 42px) top/100% 42px no-repeat,
+  linear-gradient(#ffbed6,transparent) top/100% 20px no-repeat,
   linear-gradient(transparent,rgba(255,236,245,.45) 34%,rgba(255,238,246,.88) 74%,#fff0f7) bottom/100% 74px no-repeat,
   linear-gradient(90deg,rgba(255,244,249,.35),transparent) left/16px 100% no-repeat}
-.toast{z-index:6}::-webkit-scrollbar{width:12px;height:12px}
-::-webkit-scrollbar-track{background:linear-gradient(#ffbed6,#ffe3ee 60px,#f1e2ff calc(100% - 74px),#fff0f7)}
-::-webkit-scrollbar-thumb{border:3px solid transparent;border-radius:9px;background:linear-gradient(#f08db5,#d979a8) padding-box}
-::-webkit-scrollbar-thumb:hover{background:linear-gradient(#d95f92,#b83a72) padding-box}
-pre::-webkit-scrollbar-track{background:none}
+.toast{z-index:6}
 </style>
 </head>
 <body>
-<main>
+<main id="main" tabindex="-1">
 <header>
   <svg viewBox="0 0 64 64" aria-hidden="true"><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff9cc4"/><stop offset=".55" stop-color="#f3a9d6"/><stop offset="1" stop-color="#c9b0f7"/></linearGradient><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".6"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><rect x="1" y="1" width="62" height="62" rx="19" fill="url(#g)"/><rect x="5" y="4.5" width="54" height="26" rx="13" fill="url(#s)"/><rect x="2" y="2" width="60" height="60" rx="18" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="1.5"/><path d="M17 40v-4a15 15 0 0 1 30 0v4" fill="none" stroke="#fff" stroke-width="5.5" stroke-linecap="round"/><rect x="11" y="35" width="12" height="18" rx="6" fill="#fff"/><rect x="41" y="35" width="12" height="18" rx="6" fill="#fff"/><path d="M32 19.5 23.5 15v9zM32 19.5l8.5-4.5v9z" fill="#b83a72" stroke="#b83a72" stroke-width="3" stroke-linejoin="round"/><rect x="29.3" y="16.7" width="5.4" height="5.6" rx="2.3" fill="#8f2456"/></svg>
   <div class="grow"><h1>A30 Rosa</h1><div class="status" id="status" role="status">Conectando…</div></div>
@@ -229,6 +233,11 @@ $("autostart").onchange=e=>act({do:"autostart",on:e.target.checked}).then(()=>{h
 $("mark").onclick=()=>act({do:"mark"},"Momento marcado").then(()=>{hold=0;load()});
 $("copy").onclick=async()=>{try{await navigator.clipboard.writeText([...S.log].reverse().join("\n"));toast("Registro copiado")}catch{toast("No se pudo copiar")}};
 $("diag").ontoggle=()=>S&&render();
+// La barra de desplazamiento solo se ve al desplazarse o al acercar el puntero.
+let barT;const bar=()=>{$("main").classList.add("scrolling");clearTimeout(barT);barT=setTimeout(()=>$("main").classList.remove("scrolling"),1000)};
+$("main").addEventListener("scroll",bar,{passive:true});
+addEventListener("pointermove",e=>{if(e.clientX>innerWidth-22)bar()},{passive:true});
+$("main").focus({preventScroll:true});
 load();setInterval(()=>{if(!document.hidden)load()},1000);
 </script>
 </body>

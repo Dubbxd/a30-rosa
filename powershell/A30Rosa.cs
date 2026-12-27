@@ -228,11 +228,11 @@ class Halo : Form {
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int i);
 
     readonly System.Windows.Forms.Timer timer = new System.Windows.Forms.Timer { Interval = 60 };
-    readonly int outer, inner; int height; Rectangle last; bool shown;
+    readonly int outer, inner, bar; int height; Rectangle last; bool shown;
 
     public Halo() {
         FormBorderStyle = FormBorderStyle.None; ShowInTaskbar = false; StartPosition = FormStartPosition.Manual; Text = "A30 Rosa halo";
-        float s = App.Scale(); outer = (int)(64 * s); inner = (int)(24 * s);
+        float s = App.Scale(); outer = (int)(64 * s); inner = (int)(24 * s); bar = (int)(32 * s);
         CreateHandle(); timer.Tick += (a, b) => Follow(); timer.Start();
     }
     protected override CreateParams CreateParams {
@@ -247,7 +247,7 @@ class Halo : Form {
             timer.Interval = p == IntPtr.Zero ? 500 : 120; return;
         }
         timer.Interval = 60;
-        Rectangle r = App.Visible(p); if (r.Height < 50) return;
+        Rectangle r = App.Visible(p); r = Rectangle.FromLTRB(r.Left, r.Top + bar, r.Right, r.Bottom); if (r.Height < 50) return; // bajo el titulo
         if (r.Height != height) { height = r.Height; Paint(); }
         IntPtr above = GetWindow(p, 3);
         if (shown && above == Handle && r == last) return;
@@ -570,7 +570,13 @@ public static class App {
     }
     // Tamano real del icono de la bandeja segun la escala de la pantalla.
     static int TraySize() { int n = 16; var t = new Thread(() => { SetThreadDpiAwarenessContext(new IntPtr(-4)); n = (int)(16 * GetDpiForSystem() / 96); }); t.Start(); t.Join(); return n; }
-    internal static IntPtr PanelWindow() { return FindWindow("Chrome_WidgetWin_1", "A30 Rosa"); }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, EntryPoint = "SendMessageTimeoutW")] static extern IntPtr SendText(IntPtr h, uint m, IntPtr w, string l, uint flags, uint ms, out IntPtr res);
+    // La pagina deja su titulo en blanco; el nombre se pone a la ventana, que es lo que muestra la barra de tareas.
+    internal static IntPtr PanelWindow() {
+        IntPtr h = FindWindow("Chrome_WidgetWin_1", "\u2800\u2800\u2800"), r;
+        if (h == IntPtr.Zero) return FindWindow("Chrome_WidgetWin_1", "A30 Rosa");
+        SendText(h, 0x0C, IntPtr.Zero, "A30 Rosa", 2, 500, out r); return h;
+    }
     // Acopla el panel al borde derecho, a toda la altura libre de la pantalla principal.
     static void Dock(IntPtr h) {
         SetThreadDpiAwarenessContext(new IntPtr(-4));
