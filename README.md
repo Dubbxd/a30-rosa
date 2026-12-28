@@ -25,6 +25,17 @@ powershell -ExecutionPolicy Bypass -File .\powershell\instalar.ps1
 
 Para quitarla, añade `-Desinstalar`. Está en pruebas: aún no se ha confirmado que corrija el salto de volumen.
 
+### Para todos los usuarios de la PC
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\powershell\instalar-todos.ps1
+```
+
+Pide permiso de administrador una vez e instala en `Archivos de programa`. Cada persona tiene sus propios ajustes
+en `%LOCALAPPDATA%\A30RosaPS` y activa el inicio con Windows desde su panel. Con varias sesiones abiertas, solo vigila
+el volumen la que está en pantalla. Se quita con `-Desinstalar` o desde la configuración de Windows; los ajustes se conservan.
+Si una cuenta ya tenía la instalación individual, conviene quitarla antes con `instalar.ps1 -Desinstalar`, que borra sus ajustes.
+
 ## Compilar la versión en Rust
 
 ```
